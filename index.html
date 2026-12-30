@@ -20,23 +20,34 @@
       align-items: center;
       justify-content: center;
     }
-    #title {
+    #header {
       position: absolute;
-      top: 6%;
+      top: 5.5%;
       width: 100%;
-      font-family: 'Marck Script', cursive;
-      font-size: clamp(30px, 9vw, 48px);
       text-align: center;
+      z-index: 10;
+      padding: 0 14px;
+      pointer-events: none;
+    }
+    #title {
+      font-family: 'Marck Script', cursive;
+      font-size: clamp(29px, 8.5vw, 46px);
       color: #e6f7ff;
       text-shadow: 0 0 10px rgba(0, 191, 255, 0.9), 0 0 24px rgba(0, 119, 255, 0.75);
-      z-index: 10;
-      padding: 0 12px;
-      pointer-events: none;
+      line-height: 1.15;
+    }
+    #subtitle {
+      margin-top: 6px;
+      font-family: 'Marck Script', cursive;
+      font-size: clamp(18px, 5vw, 26px);
+      color: #9be2ff;
+      text-shadow: 0 0 8px rgba(0, 175, 255, 0.8), 0 0 16px rgba(0, 102, 255, 0.6);
+      opacity: 0.95;
     }
     .cursor {
       display: inline-block;
       width: 2px;
-      height: 0.9em;
+      height: 0.85em;
       background-color: #80d8ff;
       vertical-align: middle;
       margin-left: 4px;
@@ -46,7 +57,7 @@
     canvas { display: block; width: 100%; height: 100%; }
     #hint {
       position: absolute;
-      bottom: 5%;
+      bottom: 4.5%;
       font-family: 'Courier New', monospace;
       font-size: 11px;
       color: rgba(130, 200, 255, 0.45);
@@ -57,7 +68,10 @@
   </style>
 </head>
 <body>
-  <div id="title">Доброе утро, принцесса<span class="cursor"></span></div>
+  <div id="header">
+    <div id="title">Доброе утро, принцесса<span class="cursor"></span></div>
+    <div id="subtitle">Томочке великолепной от фаната Игоря какашки</div>
+  </div>
   <canvas id="canvas"></canvas>
   <div id="hint">нажми, чтобы распустить заново</div>
 
@@ -78,8 +92,9 @@
 
     window.addEventListener('click', () => { startTime = Date.now(); });
 
+    // Падающие лепестки на фоне
     const fallingPetals = [];
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 26; i++) {
       fallingPetals.push({
         x: Math.random() * width,
         y: Math.random() * height,
@@ -138,19 +153,20 @@
 
       drawFallingPetals(t);
 
+      // Текстовая сетка с z-буфером (как на примере)
       const cols = 48;
       const rows = 36;
       const cellW = Math.min(width / (cols + 2), 11.5);
       const cellH = cellW * 1.18;
       const offsetX = (width - cols * cellW) / 2;
-      const offsetY = (height - rows * cellH) / 2 + height * 0.04;
+      const offsetY = (height - rows * cellH) / 2 + height * 0.08;
 
       const zbuf = Array.from({ length: rows }, () => new Float32Array(cols).fill(1e9));
       const lightBuf = Array.from({ length: rows }, () => new Float32Array(cols).fill(0));
       const edgeBuf = Array.from({ length: rows }, () => new Float32Array(cols).fill(0));
 
       const yaw = t * 0.42;
-      const pitch = 0.56;
+      const pitch = 0.54;
 
       const layers = 6;
       for (let layer = 0; layer < layers; layer++) {
@@ -187,7 +203,6 @@
               if (x >= 0 && x < cols && y >= 0 && y < rows) {
                 if (depth < zbuf[y][x]) {
                   zbuf[y][x] = depth;
-                  // Сильный контраст: тёмная глубина, яркая кромка лепестка
                   const isEdge = u > 0.72 || Math.abs(v) > 0.36 ? 1 : 0;
                   const rim = Math.pow(u, 2.4) * 1.2 + Math.pow(Math.abs(v) * 2, 2.2) * 0.45;
                   const shade = Math.max(0.08, Math.min(1, 0.14 + rim * 0.85 + isEdge * 0.25));

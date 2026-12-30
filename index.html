@@ -10,7 +10,7 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      background: radial-gradient(circle at 50% 56%, #071e46 0%, #020918 52%, #000208 100%);
+      background: radial-gradient(circle at 50% 56%, #08224f 0%, #020a1a 52%, #000207 100%);
       overflow: hidden;
       height: 100vh;
       width: 100vw;
@@ -90,7 +90,6 @@
       return t * t * (3 - 2 * t);
     }
 
-    // Детерминированный рандом для естественной формы каждого лепестка
     function rand(seed) {
       const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
       return x - Math.floor(x);
@@ -114,12 +113,12 @@
       { x:  0.00, y: -0.94, r: 0.22, delay: 1.56, tint:  9 }
     ];
 
-    // Предварительно генерируем листья по контуру сердца
+    // Листья по контуру сердца
     const LEAVES = [];
-    for (let k = 0; k < 22; k++) {
-      const a = (k / 22) * Math.PI * 2 + 0.14;
-      const hx = Math.pow(Math.sin(a), 3) * 0.92;
-      const hy = (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16 * 0.92;
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2 + 0.14;
+      const hx = Math.pow(Math.sin(a), 3) * 0.93;
+      const hy = (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16 * 0.93;
       LEAVES.push({
         x: hx,
         y: hy,
@@ -128,19 +127,158 @@
       });
     }
 
-    // Падающие реалистичные лепестки
-    const FALLING = Array.from({ length: 24 }, (_, i) => ({
+    // Падающие лепестки
+    const FALLING = Array.from({ length: 22 }, (_, i) => ({
       x: Math.random(),
       y: Math.random(),
-      size: 9 + Math.random() * 13,
-      speed: 0.055 + Math.random() * 0.065,
+      size: 10 + Math.random() * 14,
+      speed: 0.05 + Math.random() * 0.06,
       sway: 0.02 + Math.random() * 0.03,
       phase: Math.random() * Math.PI * 2,
-      spin: (Math.random() - 0.5) * 1.8,
+      spin: (Math.random() - 0.5) * 1.7,
       hue: 198 + (i % 5) * 5
     }));
 
-    // Рисуем реалистичный лист с прожилками
+    // Волшебные искорки / светлячки
+    const SPARKS = Array.from({ length: 36 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.0 + Math.random() * 2.2,
+      speed: 0.02 + Math.random() * 0.04,
+      phase: Math.random() * Math.PI * 2,
+      sway: 0.01 + Math.random() * 0.02
+    }));
+
+    function petalPath(c, w, h, asym, tipWave) {
+      c.beginPath();
+      c.moveTo(0, h * 0.55);
+      c.bezierCurveTo(
+        -w * (0.94 + asym), h * 0.28,
+        -w * (1.1 + asym * 0.5), -h * 0.38,
+        -w * 0.18, -h * (0.58 + tipWave)
+      );
+      c.quadraticCurveTo(0, -h * (0.74 + tipWave), w * 0.18, -h * (0.58 + tipWave));
+      c.bezierCurveTo(
+        w * (1.1 - asym * 0.5), -h * 0.38,
+        w * (0.94 - asym), h * 0.28,
+        0, h * 0.55
+      );
+      c.closePath();
+    }
+
+    // Создаём детализированный спрайт розы один раз (для плавных 60 FPS на iPhone)
+    function createRoseSprite(seed, hueShift) {
+      const size = 256;
+      const off = document.createElement('canvas');
+      off.width = size;
+      off.height = size;
+      const c = off.getContext('2d');
+      const cx = size / 2;
+      const cy = size / 2;
+      const r = size * 0.34;
+
+      // Мягкий неоновый ореол под розой
+      const halo = c.createRadialGradient(cx, cy, r * 0.12, cx, cy, r * 1.45);
+      halo.addColorStop(0, 'rgba(0, 155, 255, 0.45)');
+      halo.addColorStop(0.55, 'rgba(0, 60, 175, 0.18)');
+      halo.addColorStop(1, 'rgba(0, 15, 60, 0)');
+      c.fillStyle = halo;
+      c.beginPath();
+      c.arc(cx, cy, r * 1.45, 0, Math.PI * 2);
+      c.fill();
+
+      const count = 24;
+      for (let i = count - 1; i >= 0; i--) {
+        const age = i / (count - 1);
+        const rSeed = seed * 31 + i * 7;
+        const jitter = (rand(rSeed) - 0.5) * 0.18;
+        const angle = i * GOLDEN + seed * 0.9 + jitter;
+
+        const openDist = r * (0.04 + 0.52 * Math.pow(age, 0.92));
+        const pw = r * (0.22 + 0.42 * Math.pow(age, 0.8));
+        const ph = r * (0.26 + 0.45 * Math.pow(age, 0.85));
+        const asym = (rand(rSeed + 1) - 0.5) * 0.18;
+        const tipWave = (rand(rSeed + 2) - 0.5) * 0.08;
+
+        const px = cx + Math.cos(angle) * openDist;
+        const py = cy + Math.sin(angle) * openDist;
+
+        c.save();
+        c.translate(px, py);
+        c.rotate(angle + Math.PI / 2);
+
+        // Глубокая бархатная тень между лепестками
+        c.shadowColor = 'rgba(0, 4, 24, 0.85)';
+        c.shadowBlur = r * 0.14;
+        c.shadowOffsetY = r * 0.04;
+
+        const hue = 212 + hueShift + age * 10;
+        const grad = c.createLinearGradient(0, -ph * 0.78, 0, ph * 0.58);
+        grad.addColorStop(0.0, `hsla(${hue - 14}, 98%, ${Math.floor(74 + age * 16)}%, 0.98)`);
+        grad.addColorStop(0.16, `hsla(${hue - 6}, 96%, ${Math.floor(56 + age * 12)}%, 0.98)`);
+        grad.addColorStop(0.52, `hsla(${hue}, 92%, ${Math.floor(30 + age * 8)}%, 0.99)`);
+        grad.addColorStop(1.0, `hsla(${hue + 12}, 96%, 6%, 1)`);
+
+        petalPath(c, pw, ph, asym, tipWave);
+        c.fillStyle = grad;
+        c.fill();
+
+        c.shadowColor = 'transparent';
+        c.shadowBlur = 0;
+
+        // Тонкие радиальные прожилки
+        c.strokeStyle = `rgba(175, 235, 255, ${0.15 + 0.15 * age})`;
+        c.lineWidth = Math.max(0.7, r * 0.012);
+        c.beginPath();
+        c.moveTo(0, ph * 0.42);
+        c.quadraticCurveTo(-pw * 0.3, -ph * 0.12, -pw * 0.48, -ph * 0.45);
+        c.moveTo(0, ph * 0.42);
+        c.lineTo(0, -ph * 0.58);
+        c.moveTo(0, ph * 0.42);
+        c.quadraticCurveTo(pw * 0.3, -ph * 0.12, pw * 0.48, -ph * 0.45);
+        c.stroke();
+
+        // Бархатная светлая кайма по краю лепестка
+        c.strokeStyle = `rgba(205, 246, 255, ${0.38 + 0.45 * age})`;
+        c.lineWidth = Math.max(0.9, r * 0.02);
+        petalPath(c, pw, ph, asym, tipWave);
+        c.stroke();
+
+        // Маленькие капли росы на некоторых внешних лепестках
+        if (age > 0.55 && rand(rSeed + 9) > 0.62) {
+          const dx = (rand(rSeed + 11) - 0.5) * pw * 0.7;
+          const dy = -ph * (0.1 + rand(rSeed + 12) * 0.35);
+          const dr = r * (0.028 + rand(rSeed + 13) * 0.022);
+
+          const dew = c.createRadialGradient(dx - dr * 0.3, dy - dr * 0.3, 0, dx, dy, dr);
+          dew.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+          dew.addColorStop(0.45, 'rgba(175, 238, 255, 0.55)');
+          dew.addColorStop(1, 'rgba(5, 35, 110, 0.25)');
+          c.fillStyle = dew;
+          c.beginPath();
+          c.arc(dx, dy, dr, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        c.restore();
+      }
+
+      // Глубокая сердцевина
+      const coreGrad = c.createRadialGradient(cx, cy, 0, cx, cy, r * 0.22);
+      coreGrad.addColorStop(0, 'rgba(1, 5, 28, 0.96)');
+      coreGrad.addColorStop(0.65, 'rgba(10, 55, 165, 0.45)');
+      coreGrad.addColorStop(1, 'rgba(0, 140, 255, 0)');
+      c.fillStyle = coreGrad;
+      c.beginPath();
+      c.arc(cx, cy, r * 0.22, 0, Math.PI * 2);
+      c.fill();
+
+      return off;
+    }
+
+    // Предварительно рендерим все 14 роз в память
+    const ROSE_SPRITES = ROSES.map((rose, i) => createRoseSprite(i, rose.tint));
+
     function drawLeaf(x, y, size, angle, alpha) {
       if (alpha <= 0.01) return;
       ctx.save();
@@ -150,8 +288,8 @@
 
       const grad = ctx.createLinearGradient(0, 0, size, 0);
       grad.addColorStop(0, '#021218');
-      grad.addColorStop(0.55, '#063345');
-      grad.addColorStop(1, '#0e5970');
+      grad.addColorStop(0.55, '#063649');
+      grad.addColorStop(1, '#106680');
 
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -160,8 +298,7 @@
       ctx.bezierCurveTo(size * 0.78, size * 0.28, size * 0.35, size * 0.42, 0, 0);
       ctx.fill();
 
-      // Центральная прожилка
-      ctx.strokeStyle = 'rgba(70, 185, 210, 0.35)';
+      ctx.strokeStyle = 'rgba(85, 200, 225, 0.38)';
       ctx.lineWidth = Math.max(0.7, size * 0.025);
       ctx.beginPath();
       ctx.moveTo(0, 0);
@@ -171,124 +308,34 @@
       ctx.restore();
     }
 
-    // Форма одного бархатного лепестка розы
-    function petalPath(w, h, asym, tipWave) {
-      ctx.beginPath();
-      ctx.moveTo(0, h * 0.55); // узкое основание
-      // Левый край
-      ctx.bezierCurveTo(
-        -w * (0.92 + asym), h * 0.28,
-        -w * (1.08 + asym * 0.5), -h * 0.38,
-        -w * 0.18, -h * (0.58 + tipWave)
-      );
-      // Изящный верхний край (лёгкий изгиб в центре как у настоящей розы)
-      ctx.quadraticCurveTo(0, -h * (0.72 + tipWave), w * 0.18, -h * (0.58 + tipWave));
-      // Правый край
-      ctx.bezierCurveTo(
-        w * (1.08 - asym * 0.5), -h * 0.38,
-        w * (0.92 - asym), h * 0.28,
-        0, h * 0.55
-      );
-      ctx.closePath();
-    }
-
-    // Отрисовка одной объёмной синей розы
-    function drawRose(cx, cy, radius, bloom, spin, seed, hueShift) {
-      if (bloom <= 0.02) return;
-      const r = radius * (0.28 + 0.72 * bloom);
-
-      // Мягкая тень и синее свечение под розой
-      const halo = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r * 1.45);
-      halo.addColorStop(0, `rgba(0, 145, 255, ${0.42 * bloom})`);
-      halo.addColorStop(0.55, `rgba(0, 55, 165, ${0.18 * bloom})`);
-      halo.addColorStop(1, 'rgba(0, 15, 60, 0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 1.45, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 22 лепестка по спирали Фибоначчи (от внешних к самым внутренним)
-      const count = 22;
-      for (let i = count - 1; i >= 0; i--) {
-        const age = i / (count - 1); // 0 = центр, 1 = внешний край
-        const rSeed = seed * 31 + i * 7;
-        const jitter = (rand(rSeed) - 0.5) * 0.18;
-        const angle = i * GOLDEN + spin + seed * 0.9 + jitter;
-
-        const openDist = r * (0.04 + 0.52 * Math.pow(age, 0.92)) * (0.35 + 0.65 * bloom);
-        const pw = r * (0.22 + 0.42 * Math.pow(age, 0.8));
-        const ph = r * (0.26 + 0.44 * Math.pow(age, 0.85));
-        const asym = (rand(rSeed + 1) - 0.5) * 0.18;
-        const tipWave = (rand(rSeed + 2) - 0.5) * 0.08;
-
-        const px = cx + Math.cos(angle) * openDist;
-        const py = cy + Math.sin(angle) * openDist;
-
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(angle + Math.PI / 2);
-
-        // Внутренняя тень, чтобы каждый лепесток реально «лежал» поверх нижнего
-        ctx.shadowColor = 'rgba(0, 5, 28, 0.78)';
-        ctx.shadowBlur = Math.max(3, r * 0.12);
-        ctx.shadowOffsetY = Math.max(1, r * 0.04);
-
-        const hue = 212 + hueShift + age * 10;
-        const grad = ctx.createLinearGradient(0, -ph * 0.75, 0, ph * 0.55);
-
-        // Верхняя кромка — бархатный светло-голубой, середина — сапфир, основание — глубокая ночь
-        grad.addColorStop(0.0, `hsla(${hue - 14}, 98%, ${Math.floor(72 + age * 16)}%, 0.98)`);
-        grad.addColorStop(0.18, `hsla(${hue - 6}, 95%, ${Math.floor(54 + age * 12)}%, 0.97)`);
-        grad.addColorStop(0.55, `hsla(${hue}, 92%, ${Math.floor(32 + age * 8)}%, 0.98)`);
-        grad.addColorStop(1.0, `hsla(${hue + 10}, 95%, 8%, 0.99)`);
-
-        petalPath(pw, ph, asym, tipWave);
-        ctx.fillStyle = grad;
-        ctx.fill();
-
-        // Выключаем тень для тонких деталей
-        ctx.shadowColor = 'transparent';
-        ctx.shadowBlur = 0;
-
-        // Тонкие радиальные прожилки внутри лепестка
-        ctx.strokeStyle = `rgba(165, 230, 255, ${0.14 + 0.14 * age})`;
-        ctx.lineWidth = Math.max(0.5, r * 0.012);
-        ctx.beginPath();
-        ctx.moveTo(0, ph * 0.42);
-        ctx.quadraticCurveTo(-pw * 0.28, -ph * 0.1, -pw * 0.45, -ph * 0.45);
-        ctx.moveTo(0, ph * 0.42);
-        ctx.lineTo(0, -ph * 0.58);
-        ctx.moveTo(0, ph * 0.42);
-        ctx.quadraticCurveTo(pw * 0.28, -ph * 0.1, pw * 0.45, -ph * 0.45);
-        ctx.stroke();
-
-        // Светлая бархатная кайма по самому краю лепестка
-        ctx.strokeStyle = `rgba(195, 244, 255, ${0.35 + 0.45 * age})`;
-        ctx.lineWidth = Math.max(0.7, r * 0.02);
-        petalPath(pw, ph, asym, tipWave);
-        ctx.stroke();
-
-        ctx.restore();
-      }
-
-      // Глубокая тёмная сердцевина-бутон в центре
-      const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.22);
-      coreGrad.addColorStop(0, 'rgba(1, 6, 32, 0.95)');
-      coreGrad.addColorStop(0.65, 'rgba(10, 55, 165, 0.45)');
-      coreGrad.addColorStop(1, 'rgba(0, 140, 255, 0)');
-      ctx.fillStyle = coreGrad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 0.22, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
     function render() {
       const t = Date.now() / 1000;
       const cycle = t % 13.0; // Автоматический бесконечный цикл
 
       ctx.clearRect(0, 0, width, height);
 
-      // 1. Падающие реалистичные лепестки на заднем плане
+      // Мягкий объёмный луч света, скользящий по букету
+      const lightX = width * (0.35 + 0.3 * Math.sin(t * 0.45));
+      const lightY = height * 0.45;
+      const beam = ctx.createRadialGradient(lightX, lightY, 10, width / 2, height * 0.56, Math.max(width, height) * 0.65);
+      beam.addColorStop(0, 'rgba(0, 145, 255, 0.16)');
+      beam.addColorStop(0.5, 'rgba(0, 45, 130, 0.06)');
+      beam.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = beam;
+      ctx.fillRect(0, 0, width, height);
+
+      // 1. Волшебные искорки / светлячки
+      for (const s of SPARKS) {
+        const y = (1.05 - ((s.y + t * s.speed) % 1.15)) * height;
+        const x = (s.x + Math.sin(t * 1.1 + s.phase) * s.sway) * width;
+        const twinkle = 0.35 + 0.65 * Math.sin(t * 2.8 + s.phase);
+        ctx.fillStyle = `rgba(180, 238, 255, ${twinkle * 0.7})`;
+        ctx.beginPath();
+        ctx.arc(x, y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Падающие реалистичные лепестки
       for (const p of FALLING) {
         const y = ((p.y + t * p.speed) % 1.18 - 0.09) * height;
         const x = (p.x + Math.sin(t * 1.3 + p.phase) * p.sway) * width;
@@ -299,24 +346,21 @@
         ctx.scale(1, 0.58 + 0.42 * Math.sin(t * 2.2 + p.phase));
 
         const g = ctx.createLinearGradient(0, -p.size, 0, p.size);
-        g.addColorStop(0, `hsla(${p.hue - 10}, 100%, 78%, 0.85)`);
-        g.addColorStop(0.55, `hsla(${p.hue}, 92%, 45%, 0.78)`);
-        g.addColorStop(1, `hsla(${p.hue + 12}, 95%, 16%, 0.65)`);
+        g.addColorStop(0, `hsla(${p.hue - 10}, 100%, 80%, 0.88)`);
+        g.addColorStop(0.55, `hsla(${p.hue}, 92%, 46%, 0.80)`);
+        g.addColorStop(1, `hsla(${p.hue + 12}, 95%, 14%, 0.68)`);
 
-        ctx.shadowColor = `hsla(${p.hue}, 100%, 60%, 0.65)`;
-        ctx.shadowBlur = 10;
         ctx.fillStyle = g;
-        petalPath(p.size * 0.72, p.size, 0.08, 0.04);
+        petalPath(ctx, p.size * 0.72, p.size, 0.08, 0.04);
         ctx.fill();
         ctx.restore();
       }
-      ctx.shadowBlur = 0;
 
-      // 2. Букет в форме сердца
+      // 3. Букет из синих роз в форме сердца
       const scale = Math.min(width, height) * 0.36;
       const cx = width / 2;
       const cy = height * 0.57;
-      const sway = 0.055 * Math.sin(t * 0.85);
+      const sway = 0.05 * Math.sin(t * 0.85);
       const fadeOut = 1 - smooth(11.0, 12.8, cycle);
 
       ctx.save();
@@ -326,14 +370,26 @@
       // Листья по контуру сердца
       const leavesAlpha = smooth(0.1, 1.4, cycle) * fadeOut;
       for (const l of LEAVES) {
-        drawLeaf(l.x * scale, -l.y * scale, l.size * scale * leavesAlpha, l.angle, leavesAlpha * 0.92);
+        drawLeaf(l.x * scale, -l.y * scale, l.size * scale * leavesAlpha, l.angle, leavesAlpha * 0.94);
       }
 
-      // Розы (сначала задние/нижние, потом центральные)
+      // Отрисовка закэшированных спрайтов роз (максимально быстро и плавно)
       for (let i = 0; i < ROSES.length; i++) {
         const rose = ROSES[i];
         const grow = smooth(0.35 + rose.delay, 2.0 + rose.delay, cycle) * fadeOut;
-        drawRose(rose.x * scale, -rose.y * scale, rose.r * scale, grow, t * 0.28, i, rose.tint);
+        if (grow <= 0.02) continue;
+
+        const drawSize = rose.r * scale * 2.95 * (0.28 + 0.72 * grow);
+        const rx = rose.x * scale;
+        const ry = -rose.y * scale;
+        const rot = t * 0.22 * (i % 2 === 0 ? 1 : -1) + i;
+
+        ctx.save();
+        ctx.translate(rx, ry);
+        ctx.rotate(rot);
+        ctx.globalAlpha = Math.min(1, grow * 1.15);
+        ctx.drawImage(ROSE_SPRITES[i], -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+        ctx.restore();
       }
 
       ctx.restore();

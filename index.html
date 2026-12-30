@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Доброе утро, принцесса</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #050002;
+      color: #ffccd5;
+      font-family: 'Courier New', Courier, monospace;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    #title {
+      position: absolute;
+      top: 8%;
+      font-size: clamp(18px, 5vw, 28px);
+      letter-spacing: 2px;
+      text-align: center;
+      text-shadow: 0 0 12px rgba(255, 64, 129, 0.85), 0 0 24px rgba(255, 0, 85, 0.5);
+      z-index: 10;
+      padding: 0 16px;
+    }
+    .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1.1em;
+      background-color: #ffccd5;
+      vertical-align: middle;
+      margin-left: 4px;
+      animation: blink 0.9s infinite;
+    }
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    #hint {
+      position: absolute;
+      bottom: 6%;
+      font-size: 12px;
+      color: rgba(255, 160, 180, 0.45);
+      letter-spacing: 1px;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <div id="title">доброе утро принцесса<span class="cursor"></span></div>
+  <canvas id="canvas"></canvas>
+  <div id="hint">нажми на экран, чтобы распустить заново</div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    let width, height;
+    const WORD = 'я люблю тебя ';
+    let startTime = Date.now();
+
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Нажатие перезапускает распускание цветка
+    window.addEventListener('click', () => {
+      startTime = Date.now();
+    });
+
+    // Генерация 3D-точек лепестков розы
+    function getFlowerPoints(bloomProgress, t) {
+      const points = [];
+      const layers = 6;
+
+      // Стебель, который слегка вьётся
+      for (let s = 0; s < 28; s++) {
+        const frac = s / 28;
+        const y = 1.2 + frac * 1.9;
+        const x = Math.sin(frac * 5 + t * 1.2) * 0.14 * bloomProgress;
+        const z = Math.cos(frac * 4 + t * 0.9) * 0.08;
+        points.push({ x, y, z, type: 'stem', seed: s * 1.3 });
+      }
+
+      // Листики на стебле
+      for (let side of [-1, 1]) {
+        for (let u = 0; u < 6; u++) {
+          for (let v = 0; v < 4; v++) {
+            const uf = u / 5;
+            const vf = (v / 3 - 0.5) * 0.4;
+            const lx = side * (0.1 + uf * 0.85 * bloomProgress) + Math.sin(t * 1.2) * 0.08;
+            const ly = 2.0 + (side === 1 ? -0.25 : 0.15) - Math.sin(uf * Math.PI) * 0.25 + vf * 0.5;
+            const lz = Math.cos(uf * Math.PI) * 0.2;
+            points.push({ x: lx, y: ly, z: lz, type: 'leaf', seed: u * 3 + v + side * 10 });
+          }
+        }
+      }
+
+      // Лепестки бутона (3D-роза)
+      for (let layer = 0; layer < layers; layer++) {
+        const layerFrac = layer / (layers - 1);
+        const petalsInLayer = 5 + layer * 2;
+        const radiusBase = 0.25 + layerFrac * 1.05;
+        const openAngle = (0.18 + layerFrac * 0.95) * bloomProgress;
+
+        for (let p = 0; p < petalsInLayer; p++) {
+          const baseAngle = (p / petalsInLayer) * Math.PI * 2 + layer * 0.7 + t * 0.35;
+          const uSteps = 7;
+          const vSteps = 6;
+
+          for (let u = 0; u < uSteps; u++) {
+            for (let v = 0; v < vSteps; v++) {
+              const uf = u / (uSteps - 1); // от основания к краю
+              const vf = (v / (vSteps - 1)) - 0.5; // ширина лепестка
+
+              const petalWidth = Math.sin(uf * Math.PI) * (0.55 + layerFrac * 0.35);
+              const angle = baseAngle + vf * petalWidth;
+              const curl = Math.sin(uf * Math.PI * 0.85) * openAngle;
+              const r = radiusBase * (0.35 + uf * 0.95) * (0.45 + 0.55 * bloomProgress);
+
+              // Лёгкое «дыхание» и закручивание
+              const wave = Math.sin(t * 2.2 + layer + p + uf * 3) * 0.04;
+              const x = Math.cos(angle) * (r + curl * 0.45 + wave);
+              const z = Math.sin(angle) * (r + curl * 0.45 + wave);
+              const y = -Math.pow(uf, 1.3) * 1.15 + Math.cos(openAngle) * uf * 0.85 + (1 - layerFrac) * 0.35 - 0.15;
+
+              points.push({
+                x,
+                y,
+                z,
+                type: 'petal',
+                edge: uf,
+                layer: layerFrac,
+                seed: layer * 100 + p * 17 + u * 5 + v
+              });
+            }
+          }
+        }
+      }
+
+      return points;
+    }
+
+    function render() {
+      const now = Date.now();
+      const elapsed = (now - startTime) / 1000;
+      const t = now / 1000;
+
+      // Плавное распускание за первые 4 секунды
+      const rawBloom = Math.min(1, elapsed / 4.2);
+      const bloom = 1 - Math.pow(1 - rawBloom, 3); // easeOutCubic
+
+      // Тёмный след для мягкого свечения
+      ctx.fillStyle = 'rgba(5, 0, 2, 0.38)';
+      ctx.fillRect(0, 0, width, height);
+
+      const scale = Math.min(width, height) * 0.24;
+      const centerX = width / 2;
+      const centerY = height * 0.48;
+
+      const points = getFlowerPoints(bloom, t);
+
+      // Сортировка по глубине (z-буфер)
+      points.sort((a, b) => a.z - b.z);
+
+      const fontSize = Math.max(9, Math.min(14, Math.floor(scale / 13)));
+      ctx.font = `bold ${fontSize}px "Courier New", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      let charIndex = 0;
+
+      for (let i = 0; i < points.length; i++) {
+        const pt = points[i];
+
+        // Перспективная проекция
+        const fov = 4.2;
+        const depth = fov / (fov + pt.z + 1.8);
+        const sx = centerX + pt.x * scale * depth * 1.15;
+        const sy = centerY + pt.y * scale * depth;
+
+        // Мерцание каждой буквы
+        const twinkle = 0.55 + 0.45 * Math.sin(t * 4.5 + pt.seed * 0.7);
+        const alpha = Math.min(1, (0.28 + depth * 0.72) * twinkle);
+
+        const ch = WORD[(i + Math.floor(t * 2)) % WORD.length];
+
+        if (pt.type === 'stem' || pt.type === 'leaf') {
+          ctx.fillStyle = `rgba(90, 220, 130, ${alpha * 0.85})`;
+          ctx.shadowColor = 'rgba(60, 200, 110, 0.7)';
+          ctx.shadowBlur = 6;
+        } else {
+          // Градиент от глубокого малинового к нежно-розовому на краях лепестков
+          const r = 255;
+          const g = Math.floor(35 + pt.edge * 115 + pt.layer * 35);
+          const b = Math.floor(85 + pt.edge * 110);
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+          ctx.shadowColor = `rgba(255, 45, 115, ${alpha * 0.9})`;
+          ctx.shadowBlur = twinkle > 0.82 ? 12 : 5;
+        }
+
+        ctx.fillText(ch, sx, sy);
+        charIndex++;
+      }
+
+      ctx.shadowBlur = 0;
+      requestAnimationFrame(render);
+    }
+
+    render();
+  </script>
+</body>
+</html>

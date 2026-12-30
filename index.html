@@ -153,7 +153,7 @@
 
       drawFallingPetals(t);
 
-      // Текстовая сетка с z-буфером (как на примере)
+      // Текстовая сетка с z-буфером
       const cols = 48;
       const rows = 36;
       const cellW = Math.min(width / (cols + 2), 11.5);
@@ -205,7 +205,7 @@
                   zbuf[y][x] = depth;
                   const isEdge = u > 0.72 || Math.abs(v) > 0.36 ? 1 : 0;
                   const rim = Math.pow(u, 2.4) * 1.2 + Math.pow(Math.abs(v) * 2, 2.2) * 0.45;
-                  const shade = Math.max(0.08, Math.min(1, 0.14 + rim * 0.85 + isEdge * 0.25));
+                  const shade = Math.max(0.28, Math.min(1, 0.35 + rim * 0.9 + isEdge * 0.3));
                   lightBuf[y][x] = shade;
                   edgeBuf[y][x] = u;
                 }
@@ -234,7 +234,7 @@
             const b = 255;
 
             ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
-            if (light > 0.65) {
+            if (light > 0.48) {
               ctx.shadowColor = `rgba(0, 200, 255, ${alpha})`;
               ctx.shadowBlur = 11;
             } else {
